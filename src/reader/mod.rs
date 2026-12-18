@@ -1,5 +1,6 @@
 //! Lector: modos de página, desplazamiento, paso de hoja y posición.
 pub mod bars;
+pub mod cite;
 pub mod content;
 pub mod curl;
 pub mod find;
@@ -47,6 +48,14 @@ impl App {
     }
     pub fn open_book_at(&mut self, id: i64, loc: i64) {
         self.open_at(id, Some(loc));
+    }
+    /// Abre el libro en un pasaje y lo ilumina un momento.
+    pub fn open_book_range(&mut self, id: i64, a: i64, b: i64) {
+        self.flash_next = Some((a, b));
+        self.open_at(id, Some(a));
+        if self.opening.is_none() {
+            self.flash_next = None;
+        }
     }
     fn open_at(&mut self, id: i64, loc: Option<i64>) {
         if self.opening.is_some() || self.reader.is_some() {
@@ -375,6 +384,10 @@ pub struct Reader {
     calm_tap: bool,
     /// Cerrándose con las páginas puestas en el libro.
     ghost: bool,
+    /// Ventanita para citar un pasaje.
+    cite: Option<cite::Cite>,
+    /// Citas del libro, para marcarlas al margen.
+    clips: Vec<Clip>,
 }
 
 pub(super) struct Geo {
@@ -457,6 +470,8 @@ impl Reader {
             full_before: false,
             calm_tap: false,
             ghost: false,
+            cite: None,
+            clips: app.db.clips(id).into_iter().filter(|c| c.quote).collect(),
         };
         let (fw, fh) = (app.ui.w, app.ui.h);
         let mode = r.mode(app);
@@ -470,6 +485,9 @@ impl Reader {
             v.flow(cur);
         }
         r.mode_seen = Some(mode);
+        if let Some((a, b)) = app.flash_next.take() {
+            r.flash = Some((a, b, app.ui.time + 5.5));
+        }
         r.seek(loc);
         r
     }
@@ -823,8 +841,11 @@ impl Reader {
             }
         }
         // lo de encima decide antes que la página
-        app.ui.enabled = ui_free;
+        app.ui.enabled = ui_free && self.cite.is_none();
         let over_ui = self.over_ui(app);
+        if mode == ReadMode::Single {
+            self.cite_marks(app, &ik, over_ui);
+        }
         self.postits(app, &ik, over_ui);
         self.ruler(app, &ik);
         self.popup(app, over_ui);
@@ -836,6 +857,8 @@ impl Reader {
         self.input(app, mode, over_ui);
         self.keys(app, mode);
         self.tts_frame(app);
+        app.ui.enabled = ui_free;
+        self.cite_frame(app);
         app.ui.d.pop_alpha();
         app.ui.enabled = was;
         // primera vez: se enseña la interfaz un instante

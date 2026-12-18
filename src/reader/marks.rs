@@ -407,7 +407,7 @@ impl Reader {
         let th = app.ui.th;
         let hot = self.notes.iter().find(|n| n.id == self.hot).cloned();
         let noting = hot.as_ref().filter(|n| self.edit_note.as_ref().is_some_and(|e| e.0 == n.id) || !n.note.is_empty()).cloned();
-        let icons = if hot.is_some() { 4.0 } else { 5.0 };
+        let icons = if hot.is_some() { 5.0 } else { 6.0 };
         let w = 5.0 * 32.0 + 16.0 + icons * 38.0 + 12.0;
         let extra = if noting.is_some() { 116.0 } else { 0.0 };
         let h = 52.0 + extra;
@@ -459,6 +459,7 @@ impl Reader {
         x += 8.0;
         app.ui.d.fill(rect(x, cy - 12.0, 1.0, 24.0), 0.0, th.line);
         x += 8.0;
+        let mut return_now = false;
         let mut btn = |app: &mut App, k: usize, ic: Icon, tip: &str, on: bool| {
             let q = rect(x, cy - 18.0, 36.0, 36.0);
             x += 38.0;
@@ -472,7 +473,12 @@ impl Reader {
                     app.db.save_note(n);
                 }
             }
-            if btn(app, 1, Icon::Pencil, "Escribir una nota", false) {
+            if btn(app, 9, Icon::Quote, "Citar", false) {
+                let (na, nb) = (n.a, n.b);
+                self.start_cite(app, na, nb);
+                return_now = true;
+            }
+            if !return_now && btn(app, 1, Icon::Pencil, "Escribir una nota", false) {
                 self.start_edit(app, nid, &n.note);
             }
             if btn(app, 2, Icon::Copy, "Copiar", false) {
@@ -483,7 +489,11 @@ impl Reader {
                 self.drop_note(app, nid);
             }
         } else {
-            if btn(app, 4, Icon::Underline, "Subrayar", false) {
+            if btn(app, 10, Icon::Quote, "Citar", false) {
+                self.start_cite(app, a, b);
+                return_now = true;
+            }
+            if !return_now && btn(app, 4, Icon::Underline, "Subrayar", false) {
                 let c = app.set.mark_color;
                 self.add_mark(app, Kind::Underline, c);
             }
@@ -546,6 +556,7 @@ impl Reader {
         let marked = self.page_mark().is_some();
         let pin = self.sel.is_some();
         let v = vec![
+            MenuItem::new(Icon::Quote, if pin { "Citar selección" } else { "Citar este párrafo" }).sep(),
             MenuItem::new(Icon::Note, "Pegar un posit aquí"),
             MenuItem::new(if marked { Icon::BookmarkFill } else { Icon::Bookmark }, if marked { "Quitar marcador" } else { "Marcar esta página" }),
             MenuItem::new(Icon::Marker, if pin { "Resaltar selección" } else { "Resaltar párrafo" }).sep(),
@@ -561,25 +572,29 @@ impl Reader {
         let l = self.ctx_loc;
         match k {
             0 => {
+                let (a, b) = self.sel.unwrap_or_else(|| self.paragraph(l));
+                self.start_cite(app, a, b);
+            }
+            1 => {
                 let p = self.ctx_pos;
                 self.place_note(app, p);
             }
-            1 => self.toggle_mark(app),
-            2 => {
+            2 => self.toggle_mark(app),
+            3 => {
                 if self.sel.is_none() {
                     self.sel = Some(self.paragraph(l));
                 }
                 let c = app.set.mark_color;
                 self.add_mark(app, Kind::Highlight, c);
             }
-            3 => {
+            4 => {
                 let (a, b) = self.sel.unwrap_or_else(|| self.paragraph(l));
                 let s = self.content.slice(a, b);
                 set_clipboard(&s);
                 app.ui.toast("Copiado");
             }
-            4 => self.tts_from(app, l),
-            5 => self.open_side(app, Tab::Find),
+            5 => self.tts_from(app, l),
+            6 => self.open_side(app, Tab::Find),
             _ => self.style_open = true,
         }
     }

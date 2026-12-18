@@ -7,7 +7,7 @@
 
 ## Instalar
 
-1. Descarga **`Saga-1.0.2-Instalador.rar`** (o directamente `Saga-Instalador.exe`) desde [Releases](https://github.com/josecv222/Saga/releases/latest).
+1. Descarga **`Saga-1.0.3-Instalador.rar`** (o directamente `Saga-Instalador.exe`) desde [Releases](https://github.com/josecv222/Saga/releases/latest).
 2. Descomprime y abre `Saga-Instalador.exe` → **Instalar**.
 
 Se instala solo para tu usuario, sin permisos de administrador, en `%LOCALAPPDATA%\Programs\Saga`, y crea:
@@ -32,6 +32,7 @@ Para actualizar, abre el instalador nuevo: tu biblioteca, notas y progreso se co
 - Modos: dos páginas (libro, con hoja que se pasa), una página, continuo vertical y continuo horizontal.
 - Temas de papel claro, sepia y oscuro; tipografías, tamaño, interlineado y márgenes.
 - Índice, buscador dentro del libro, marcadores, subrayados de colores y **pósits con notas**.
+- **Citas y notas**: selecciona un pasaje, clic derecho → «Citar selección», añade un comentario y la cita se guarda en la página de citas del libro. Ahí puedes escribir notas propias entre las citas, reordenarlo todo arrastrando y saltar al pasaje exacto con un clic. En modo una página, cada cita deja un marcador en el borde de la hoja con su comentario al margen.
 - Recuerda dónde te quedaste en cada libro y cuánto tiempo te queda de capítulo y de libro.
 - Modo inmersivo que esconde la interfaz, pantalla completa y lectura en voz alta.
 

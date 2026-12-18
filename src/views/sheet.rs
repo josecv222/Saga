@@ -231,6 +231,21 @@ impl Sheet {
             app.editor = Editor::new(app, nid, true);
         }
         bx += 60.0;
+        // citas y notas del libro
+        let rq = rect(bx, y + 2.0, 48.0, 48.0);
+        let qn = app.clip_n.get(&nid).copied().unwrap_or(0);
+        if app.ui.icon_btn(id("sh-quotes"), rq, Icon::Quote, "Citas y notas", false) {
+            app.quotes = Some(super::quotes::Quotes::new(app, nid));
+        }
+        if qn > 0 {
+            let s = if qn > 99 { "99+".to_string() } else { qn.to_string() };
+            let bw = (app.ui.t.measure(fonts().ui_b, 10.5, &s) + 10.0).max(19.0);
+            let br = rect(rq.r() - bw + 3.0, rq.y - 3.0, bw, 19.0);
+            app.ui.d.fill(br.grow(2.0), 11.5, th.bg);
+            app.ui.d.fill(br, 9.5, th.accent);
+            app.ui.text_c(fonts().ui_b, 10.5, br.cx(), br.cy(), &s, th.on_accent);
+        }
+        bx += 60.0;
         let rs = rect(bx, y + 2.0, 148.0, 48.0);
         if app.ui.button(id("sh-st"), rs, Btn::Soft, Some(Icon::Down), b.status.name()) {
             let items = Status::ALL.iter().map(|(s, n)| MenuItem::check(*n, *s == b.status)).collect();

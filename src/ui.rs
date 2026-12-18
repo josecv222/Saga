@@ -440,6 +440,15 @@ impl Ui {
         self.input.keys.retain(|e| !(e.key == Key::Named(k) && !e.mods.ctrl && !e.mods.alt));
         n != self.input.keys.len()
     }
+    /// Tecla especial con Ctrl (Ctrl+Intro, por ejemplo).
+    pub fn ctrl_key(&mut self, k: NamedKey) -> bool {
+        if !self.enabled {
+            return false;
+        }
+        let n = self.input.keys.len();
+        self.input.keys.retain(|e| !(e.key == Key::Named(k) && e.mods.ctrl));
+        n != self.input.keys.len()
+    }
     /// Tecla de carácter sin estar escribiendo.
     pub fn chr(&mut self, c: &str) -> bool {
         if !self.enabled || self.focus.is_some() {

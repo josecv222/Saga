@@ -83,6 +83,25 @@ pub enum Kind {
     Postit = 2,
     Bookmark = 3,
 }
+/// Una cita (pasaje del libro con comentario) o una nota suelta de la página de citas.
+#[derive(Clone, Debug, Default)]
+pub struct Clip {
+    pub id: i64,
+    pub book: i64,
+    pub quote: bool,
+    /// Orden en la página; se puede reordenar arrastrando.
+    pub ord: f64,
+    pub a: i64,
+    pub b: i64,
+    /// El pasaje citado (vacío en una nota).
+    pub text: String,
+    /// El comentario de la cita, o el texto de la nota.
+    pub note: String,
+    /// Capítulo y porcentaje, para orientarse.
+    pub place: String,
+    pub created: i64,
+}
+
 #[derive(Clone, Debug)]
 pub struct Note {
     pub id: i64,
@@ -251,7 +270,9 @@ impl Db {
              CREATE TABLE IF NOT EXISTS collections(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL);
              CREATE TABLE IF NOT EXISTS coll_books(coll INTEGER NOT NULL REFERENCES collections(id) ON DELETE CASCADE, book INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE, PRIMARY KEY(coll, book));
              CREATE TABLE IF NOT EXISTS sessions(book INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE, start INTEGER NOT NULL, secs INTEGER NOT NULL);
-             CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT NOT NULL);",
+             CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT NOT NULL);
+             CREATE TABLE IF NOT EXISTS clips(id INTEGER PRIMARY KEY AUTOINCREMENT, book INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE, kind INTEGER NOT NULL, ord REAL NOT NULL, a INTEGER NOT NULL, b INTEGER NOT NULL, text TEXT NOT NULL, note TEXT NOT NULL, place TEXT NOT NULL, created INTEGER NOT NULL);
+             CREATE INDEX IF NOT EXISTS clips_book ON clips(book);",
         )
         .expect("esquema");
         Db { c }
@@ -335,6 +356,45 @@ impl Db {
     }
     pub fn delete_note(&self, id: i64) {
         let _ = self.c.execute("DELETE FROM notes WHERE id=?1", [id]);
+    }
+    pub fn clips(&self, book: i64) -> Vec<Clip> {
+        let mut st = self.c.prepare("SELECT id,book,kind,ord,a,b,text,note,place,created FROM clips WHERE book=?1 ORDER BY ord,id").unwrap();
+        let v = st
+            .query_map([book], |r| {
+                Ok(Clip { id: r.get(0)?, book: r.get(1)?, quote: r.get::<_, i64>(2)? == 0, ord: r.get(3)?, a: r.get(4)?, b: r.get(5)?, text: r.get(6)?, note: r.get(7)?, place: r.get(8)?, created: r.get(9)? })
+            })
+            .unwrap()
+            .flatten()
+            .collect();
+        v
+    }
+    pub fn clip_counts(&self) -> std::collections::HashMap<i64, usize> {
+        let mut st = self.c.prepare("SELECT book,COUNT(*) FROM clips GROUP BY book").unwrap();
+        let v = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)? as usize))).unwrap().flatten().collect();
+        v
+    }
+    /// Guarda la cita o nota; si es nueva va al final de la página.
+    pub fn save_clip(&self, c: &mut Clip) {
+        if c.id <= 0 {
+            c.created = now();
+            c.ord = self.c.query_row("SELECT COALESCE(MAX(ord),0)+1 FROM clips WHERE book=?1", [c.book], |r| r.get(0)).unwrap_or(1.0);
+            if self.c.execute("INSERT INTO clips(book,kind,ord,a,b,text,note,place,created) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9)", params![c.book, if c.quote { 0 } else { 1 }, c.ord, c.a, c.b, c.text, c.note, c.place, c.created]).is_ok() {
+                c.id = self.c.last_insert_rowid();
+            }
+        } else {
+            let _ = self.c.execute("UPDATE clips SET ord=?2,note=?3,text=?4 WHERE id=?1", params![c.id, c.ord, c.note, c.text]);
+        }
+    }
+    pub fn delete_clip(&self, id: i64) {
+        let _ = self.c.execute("DELETE FROM clips WHERE id=?1", [id]);
+    }
+    /// Nuevo orden de toda la página, en una sola transacción.
+    pub fn order_clips(&self, ids: &[i64]) {
+        let _ = self.c.execute_batch("BEGIN");
+        for (i, id) in ids.iter().enumerate() {
+            let _ = self.c.execute("UPDATE clips SET ord=?2 WHERE id=?1", params![id, i as f64 + 1.0]);
+        }
+        let _ = self.c.execute_batch("COMMIT");
     }
     pub fn collections(&self) -> Vec<Collection> {
         let mut st = self.c.prepare("SELECT id,name FROM collections ORDER BY name COLLATE NOCASE").unwrap();

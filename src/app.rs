@@ -8,7 +8,7 @@ use crate::jobs::Jobs;
 use crate::reader::{Opening, Reader};
 use crate::text::fonts;
 use crate::ui::*;
-use crate::views::{editor::Editor, home, home::Home, panels::Panel, sheet::Sheet};
+use crate::views::{editor::Editor, home, home::Home, panels::Panel, quotes::Quotes, sheet::Sheet};
 use std::collections::HashMap;
 use winit::keyboard::NamedKey;
 use winit::window::{CursorIcon, ResizeDirection};
@@ -34,10 +34,15 @@ pub struct App {
     pub index: HashMap<i64, usize>,
     pub colls: Vec<Collection>,
     pub note_n: HashMap<i64, usize>,
+    /// Citas y notas de cada libro.
+    pub clip_n: HashMap<i64, usize>,
+    /// Pasaje que se ilumina al abrir el libro desde una cita.
+    pub flash_next: Option<(i64, i64)>,
     pub covers: Covers,
     pub off: Vec<(TexId, Draw, Color)>,
     pub home: Home,
     pub sheet: Option<Sheet>,
+    pub quotes: Option<Quotes>,
     pub editor: Option<Editor>,
     pub panel: Option<Panel>,
     pub opening: Option<Opening>,
@@ -80,11 +85,14 @@ impl App {
             index: HashMap::new(),
             colls: db.collections(),
             note_n: db.note_counts(),
+            clip_n: db.clip_counts(),
+            flash_next: None,
             db,
             covers: Covers::default(),
             off: vec![],
             home: Home::new(),
             sheet: None,
+            quotes: None,
             editor: None,
             panel: None,
             opening: None,
@@ -206,12 +214,19 @@ impl App {
         let reading = self.reader.as_ref().is_some_and(|r| r.covers_all());
         let th = self.ui.th;
         if !reading {
-            self.ui.enabled = base && !modal && self.sheet.as_ref().is_none_or(|s| s.closing) && self.opening.is_none() && self.reader.is_none();
+            let quoting = self.quotes.as_ref().is_some_and(|q| !q.closing);
+            self.ui.enabled = base && !modal && !quoting && self.sheet.as_ref().is_none_or(|s| s.closing) && self.opening.is_none() && self.reader.is_none();
             home::frame(self);
-            self.ui.enabled = base && !modal && self.opening.is_none() && self.reader.is_none();
+            self.ui.enabled = base && !modal && !quoting && self.opening.is_none() && self.reader.is_none();
             if let Some(mut s) = self.sheet.take() {
                 if s.frame(self) && self.sheet.is_none() {
                     self.sheet = Some(s);
+                }
+            }
+            self.ui.enabled = base && !modal && self.opening.is_none() && self.reader.is_none();
+            if let Some(mut q) = self.quotes.take() {
+                if q.frame(self) && self.quotes.is_none() {
+                    self.quotes = Some(q);
                 }
             }
         }
